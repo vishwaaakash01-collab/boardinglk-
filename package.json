@@ -1,0 +1,13 @@
+{
+  "name": "boardinglk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BoardingLK — single-service deployable (Express serves the built React app)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build && npm --prefix server run prisma:generate && npm --prefix server run prisma:push && npm --prefix server run seed",
+    "start": "node server/server.js"
+  }
+}

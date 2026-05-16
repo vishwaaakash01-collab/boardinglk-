@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../server/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// NOTE: SQLite (via Prisma) does not support native enums, so enum-typed
+// fields are stored as String. Allowed values are documented next to each.
+
+model User {
+  id                String    @id @default(uuid())
+  fullName          String
+  email             String    @unique
+  phone             String
+  passwordHash      String
+  dateOfBirth       DateTime?
+  permanentAddress  String?
+  userType          String    @default("BOARDER") // BOARDER | LANDLORD | ADMIN
+  status            String    @default("PENDING")  // PENDING | VERIFIED | REJECTED | SUSPENDED
+  hasPaid           Boolean   @default(false)
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  boarderProfile    BoarderProfile?
+  landlordProfile   LandlordProfile?
+  listings          Listing[]
+  inquiries         Inquiry[]
+  reviews           Review[]
+  sentMessages      Message[]   @relation("SentMessages")
+  receivedMessages  Message[]   @relation("ReceivedMessages")
+  savedListings     SavedListing[]
+}
+
+model BoarderProfile {
+  id                String    @id @default(uuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id])
+  boarderType       String    // UNIVERSITY_STUDENT | WORKING_PROFESSIONAL | OTHER
+  university        String?
+  studentIdNumber   String?
+  workplaceName     String?
+  workplaceAddress  String?
+  emergencyName     String
+  emergencyPhone    String
+  emergencyRelation String
+  guardianName      String?
+  guardianNic       String?
+  guardianPhone     String?
+
+  nicFrontPhoto     String?
+  nicBackPhoto      String?
+  idCardPhoto       String?
+  selfieWithNic     String?
+
+  verifiedAt        DateTime?
+  createdAt         DateTime  @default(now())
+}
+
+model LandlordProfile {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id])
+  nicNumber     String
+  nicFrontPhoto String?
+  nicBackPhoto  String?
+  selfiePhoto   String?
+  isVerified    Boolean   @default(false)
+  verifiedAt    DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model University {
+  id        String    @id @default(uuid())
+  name      String
+  shortName String
+  city      String
+  latitude  Float
+  longitude Float
+  listings  Listing[]
+}
+
+model Listing {
+  id              String    @id @default(uuid())
+  landlordId      String
+  landlord        User      @relation(fields: [landlordId], references: [id])
+  universityId    String?
+  university      University? @relation(fields: [universityId], references: [id])
+
+  title           String
+  description     String
+  address         String
+  district        String
+  city            String
+  latitude        Float?
+  longitude       Float?
+  distanceToUni   Float?
+
+  roomType        String    // SINGLE | SHARED | ANNEX | FULL_HOUSE
+  monthlyRent     Int
+  advanceMonths   Int       @default(2)
+  isVacant        Boolean   @default(true)
+  maxOccupants    Int       @default(1)
+  genderPreference String   @default("ANY") // MALE | FEMALE | ANY
+
+  mealsIncluded   Boolean   @default(false)
+  wifiIncluded    Boolean   @default(false)
+  acAvailable     Boolean   @default(false)
+  hotWater        Boolean   @default(false)
+  parkingAvailable Boolean  @default(false)
+  attachedBathroom Boolean  @default(false)
+
+  listingStatus   String    @default("ACTIVE") // ACTIVE | INACTIVE | FILLED
+  isFeatured      Boolean   @default(false)
+  featuredUntil   DateTime?
+  isPaid          Boolean   @default(false)
+
+  photos          ListingPhoto[]
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  reviews         Review[]
+  inquiries       Inquiry[]
+  savedBy         SavedListing[]
+  agreements      Agreement[]
+}
+
+model ListingPhoto {
+  id        String  @id @default(uuid())
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  photoPath String
+  isMain    Boolean @default(false)
+  order     Int     @default(0)
+}
+
+model Review {
+  id          String    @id @default(uuid())
+  listingId   String
+  listing     Listing   @relation(fields: [listingId], references: [id])
+  reviewerId  String
+  reviewer    User      @relation(fields: [reviewerId], references: [id])
+  rating      Int
+  comment     String
+  isVerified  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model Inquiry {
+  id          String    @id @default(uuid())
+  listingId   String
+  listing     Listing   @relation(fields: [listingId], references: [id])
+  boarderId   String
+  boarder     User      @relation(fields: [boarderId], references: [id])
+  status      String    @default("PENDING") // PENDING | ACTIVE | CLOSED
+  createdAt   DateTime  @default(now())
+  messages    Message[]
+}
+
+model Message {
+  id          String    @id @default(uuid())
+  inquiryId   String
+  inquiry     Inquiry   @relation(fields: [inquiryId], references: [id])
+  senderId    String
+  sender      User      @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId  String
+  receiver    User      @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  content     String
+  isRead      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model Agreement {
+  id                String    @id @default(uuid())
+  listingId         String
+  listing           Listing   @relation(fields: [listingId], references: [id])
+  landlordName      String
+  landlordNic       String
+  landlordAddress   String
+  landlordPhone     String
+  boarderName       String
+  boarderNic        String
+  boarderUniversity String?
+  boarderGuardian   String?
+  monthlyRent       Int
+  advanceAmount     Int
+  startDate         DateTime
+  noticePeriodDays  Int       @default(30)
+  mealsIncluded     Boolean
+  wifiIncluded      Boolean
+  additionalTerms   String?
+  agreementNumber   String    @unique @default(cuid())
+  generatedAt       DateTime  @default(now())
+  pdfPath           String?
+}
+
+model SavedListing {
+  id        String  @id @default(uuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id])
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id])
+  savedAt   DateTime @default(now())
+
+  @@unique([userId, listingId])
+}
+
+model VacancyAlert {
+  id          String  @id @default(uuid())
+  email       String
+  district    String?
+  city        String?
+  universityId String?
+  maxRent     Int?
+  roomType    String?
+  genderPref  String?
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+}
